@@ -641,6 +641,8 @@ function migratePermissionsIfNeeded(){
     if(perms[role] && perms[role].hapusMassal===undefined){ perms[role].hapusMassal = hapusMassalDefaults[role]; changed = true; }
     if(perms[role] && perms[role].shareWA===undefined){ perms[role].shareWA = shareWADefaults[role]; changed = true; }
     if(perms[role] && perms[role].selesaiSemua===undefined){ perms[role].selesaiSemua = true; changed = true; }
+    if(perms[role] && perms[role].tahunAjaran===undefined){ perms[role].tahunAjaran = (role==='admin') ? true : !!perms[role].pengaturan; changed = true; }
+    if(perms[role] && perms[role].ajukanProgram===undefined){ perms[role].ajukanProgram = true; changed = true; }
     if(perms[role] && perms[role].centangHarian===undefined){
       perms[role].centangHarian = centangHarianDefaults[role];
       /* Pertama kali izin ini dibuat: akun waka diberi akses lihat Data Program, tanpa bisa mencentang */
@@ -909,6 +911,7 @@ const MENU_DEFS = [
     {key:'akun', label:'Akun'},
     {key:'akses', label:'Kelola Akses'}
   ]},
+  {key:'tahunAjaran', label:'Tahun Ajaran', icon:'&#128197;'},
   {key:'pengaturan', label:'Pengaturan', icon:'&#9881;'}
 ];
 
@@ -994,7 +997,7 @@ function render(){
     if(_vs.length && !_vs.find(s=>s.key===route.sub)) route = {menu:route.menu, sub:_vs[0].key};
   }
   buildNav();
-  const titleMap = {dashboard:'Dashboard', approve:'Approve Program', waka:'Data Waka', program:'Data Program', programHarian:'Program Harian', rekap:'Rekap Program', user:'User', pengaturan:'Pengaturan'};
+  const titleMap = {dashboard:'Dashboard', approve:'Approve Program', waka:'Data Waka', program:'Data Program', programHarian:'Program Harian', rekap:'Rekap Program', user:'User', tahunAjaran:'Tahun Ajaran', pengaturan:'Pengaturan'};
   let title = titleMap[route.menu] || '';
   if(route.sub){
     const m = MENU_DEFS.find(x=>x.key===route.menu);
@@ -1022,6 +1025,7 @@ function render(){
   else if(route.menu==='program') c.innerHTML = (route.sub==='harian') ? renderProgramHarianPage() : renderProgramPage(route.sub);
   else if(route.menu==='rekap') c.innerHTML = renderRekapPage(route.sub||'harian');
   else if(route.menu==='user') c.innerHTML = renderUserPage(route.sub||'akun');
+  else if(route.menu==='tahunAjaran') c.innerHTML = renderTahunAjaranPage();
   else if(route.menu==='pengaturan'){ c.innerHTML = renderSettingsPage(); updateWaIconPreview(); }
 
   if(_saved){
@@ -1603,7 +1607,7 @@ function renderProgramPage(jenisSub){
   const rows = programs.map((p,i)=>{
     const current = getCurrentSubmissionForProgram(p.id, p.jenis, selPeriod);
     let ajukanBtn;
-    if(isKepsek){
+    if(!canAccess('ajukanProgram')){
       if(!current) ajukanBtn = `<span class="tag" style="background:var(--surface-2);color:var(--muted);">Belum diajukan</span>`;
       else if(current.status==='disetujui') ajukanBtn = `<span class="tag tag-bulanan">&#10003; Selesai</span>`;
       else if(current.status==='ditolak') ajukanBtn = `<span class="tag tag-tahunan">Ditolak</span>`;
@@ -1638,7 +1642,7 @@ function renderProgramPage(jenisSub){
     ${isWaka && !myWakaId ? `<div class="card" style="padding:16px 20px;margin-bottom:18px;border-color:var(--accent);"><span style="font-size:13.5px;color:var(--muted);">Akun Anda belum terhubung ke data waka manapun, sehingga belum ada program yang bisa ditampilkan. Hubungi admin.</span></div>` : ''}
     <div class="card">
       <div class="card-head">
-        <div><h3>Data Program ${jenisLabel(jenisSel)}</h3><div class="hint">${isWaka? 'Program kerja yang menjadi tanggung jawab Anda.' : (isKepsek ? 'Pantau daftar program dan status pelaksanaannya.' : 'Kelola daftar program dan ajukan pelaksanaan program oleh waka.')} Periode: ${escapeHtml(labelForPeriod(jenisSel, selPeriod))}.</div></div>
+        <div><h3>Data Program ${jenisLabel(jenisSel)}</h3><div class="hint">${isWaka? 'Program kerja yang menjadi tanggung jawab Anda.' : ((isKepsek && !canAccess('ajukanProgram')) ? 'Pantau daftar program dan status pelaksanaannya.' : 'Kelola daftar program dan ajukan pelaksanaan program oleh waka.')} Periode: ${escapeHtml(labelForPeriod(jenisSel, selPeriod))}.</div></div>
         <div class="toolbar">
           ${canAccess('shareWA') ? `<button class="btn" style="background:#25D366;color:#fff;" onclick="shareProgramWA('${jenisSel}')">&#128172; Share WA</button>` : ''}
           ${bulkDeleteButton('programs')}
@@ -2243,6 +2247,7 @@ function notifyWakaKeputusan(sub){
   sendEmailNotification('keputusan', w.email.trim(), {namaWaka:w.nama, jabatan:w.jabatan, tanggal:wt.tanggal, waktu:wt.waktu, program:sub.programNama, ket:sub.status});
 }
 function openAjukanModal(programId, defaultDate){
+  if(!canAccess('ajukanProgram')){ toast('Anda tidak memiliki akses untuk mengajukan program'); return; }
   const programs = load('programs', []);
   const wakas = load('wakas', []);
   const p = programs.find(x=>x.id===programId);
@@ -2847,7 +2852,7 @@ function renderRekapRange(jenis, mode, wakas, progList, submissions){
       </select>
       ${ta!==nowTA ? `<button class="btn btn-ghost btn-sm" onclick="resetRekapHarianRange()">Tahun Ajaran Aktif</button>` : ''}`;
     title = `Rekap Program ${jenisLabel(jenis)} &mdash; Satu Tahun Ajaran`;
-    hint = `Tahun ajaran ${escapeHtml(taLabel)} (Juli ${ta} - Juni ${ta+1}) &middot; sesuai Pengaturan &middot; ${jenis==='bulanan' ? 'prosentase per bulan = program selesai / jumlah program bulanan' : (jenis==='harian' ? 'prosentase per bulan = selesai / (jumlah program &times; hari efektif, tanpa hari libur)' : (jenis==='mingguan' ? 'prosentase per bulan = selesai / jumlah pelaksanaan program pada bulan itu (sesuai hari program)' : 'prosentase per bulan = selesai / (jumlah program &times; '+unit+' berjalan)'))}`;
+    hint = `Tahun ajaran ${escapeHtml(taLabel)} (Juli ${ta} - Juni ${ta+1}) &middot; sesuai menu Tahun Ajaran &middot; ${jenis==='bulanan' ? 'prosentase per bulan = program selesai / jumlah program bulanan' : (jenis==='harian' ? 'prosentase per bulan = selesai / (jumlah program &times; hari efektif, tanpa hari libur)' : (jenis==='mingguan' ? 'prosentase per bulan = selesai / jumlah pelaksanaan program pada bulan itu (sesuai hari program)' : 'prosentase per bulan = selesai / (jumlah program &times; '+unit+' berjalan)'))}`;
     const months = [];
     for(let i=0;i<12;i++){
       const mm = ((6+i)%12)+1;
@@ -3167,9 +3172,10 @@ function deleteUser(id){
 function renderAksesPage(){
   const perms = load('permissions', {});
   const roles = ['admin','kepala sekolah','waka','operator'];
-  const menus = [{key:'dashboard',label:'Dashboard'},{key:'approve',label:'Approve Program'},{key:'waka',label:'Data Waka'},{key:'program',label:'Data Program &rsaquo; Mingguan, Bulanan, Tahunan'},{key:'programHarian',label:'Data Program &rsaquo; Program Harian'},{key:'rekap',label:'Rekap Program'},{key:'user',label:'User'},{key:'pengaturan',label:'Pengaturan'}];
+  const menus = [{key:'dashboard',label:'Dashboard'},{key:'approve',label:'Approve Program'},{key:'waka',label:'Data Waka'},{key:'program',label:'Data Program &rsaquo; Mingguan, Bulanan, Tahunan'},{key:'programHarian',label:'Data Program &rsaquo; Program Harian'},{key:'rekap',label:'Rekap Program'},{key:'user',label:'User'},{key:'tahunAjaran',label:'Tahun Ajaran'},{key:'pengaturan',label:'Pengaturan'}];
   const fitur = [
     {key:'tambahProgram',label:'Tombol Tambah Program (menu Data Program, semua submenu)'},
+    {key:'ajukanProgram',label:'Tombol Ajukan Program (Data Program &rsaquo; Mingguan, Bulanan, Tahunan)'},
     {key:'editProgram',label:'Tombol Edit Program (menu Data Program, semua submenu)'},
     {key:'hapusProgram',label:'Tombol Hapus Program (menu Data Program, semua submenu)'},
     {key:'editWaka',label:'Tombol Edit di Data Waka'},
@@ -3386,21 +3392,44 @@ function deleteHariLibur(id){
   render();
   toast('Tanggal libur dihapus');
 }
+function renderTahunAjaranPage(){
+  const settings = load('settings', {tahunAjaran:[], tahunAktif:'', theme:'light'});
+  const rows = (settings.tahunAjaran||[]).map((t,i)=>{
+    const y = parseTahunAjaran(t);
+    const periode = y!==null ? 'Juli ' + y + ' - Juni ' + (y+1) : '<span style="color:var(--muted);">format tidak dikenali</span>';
+    return `
+    <tr><td class="col-no">${i+1}</td>
+    <td class="cell-name"><span class="ta-val">${escapeHtml(t)}</span>${t===settings.tahunAktif?'<span class="tag tag-bulanan">Aktif</span>':''}</td>
+    <td>${periode}</td>
+    <td class="col-act col-act-wide"><div class="row-actions">
+      ${t!==settings.tahunAktif ? `<button class="btn btn-ghost btn-sm" onclick="setTahunAktif('${t}')">Jadikan Aktif</button>`:''}
+      <button class="btn btn-danger btn-sm" onclick="deleteTahun('${t}')">Hapus</button>
+    </div></td></tr>`;
+  }).join('');
+  return `
+    <div class="card">
+      <div class="card-head">
+        <div><h3>Kelola Tahun Ajaran</h3><div class="hint">Tahun ajaran aktif menjadi acuan periode pelaporan dan rekap per tahun ajaran. Satu tahun ajaran berjalan Juli sampai Juni, tulis dengan format 2026/2027.</div></div>
+        <div class="toolbar">
+          <input type="text" id="fTahunBaru" placeholder="Contoh: 2026/2027" style="width:150px;">
+          <button class="btn btn-primary btn-sm" onclick="addTahun()">+ Tambah</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+      <table class="tbl-settings">
+        <thead><tr><th class="col-no">No</th><th>Tahun Ajaran</th><th>Periode</th><th class="col-act col-act-wide">Aksi</th></tr></thead>
+        <tbody>${rows || `<tr class="empty-row"><td colspan="4">Belum ada tahun ajaran.</td></tr>`}</tbody>
+      </table>
+      </div>
+    </div>`;
+}
 function renderSettingsPage(){
   const settings = load('settings', {tahunAjaran:[], tahunAktif:'', theme:'light'});
   const jabatanList = load('jabatanList', []);
   const jabatanRows = jabatanList.map((j,i)=>`
     <tr>${bulkCheckboxRowCell('jabatanList', j.id)}<td class="col-no">${i+1}</td><td class="cell-name">${escapeHtml(j.nama)}</td>
     <td class="col-act"><div class="row-actions"><button class="btn btn-ghost btn-sm" onclick="openJabatanModal('${j.id}')">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteJabatan('${j.id}')">Hapus</button></div></td></tr>`).join('');
-  const tahunRows = (settings.tahunAjaran||[]).map((t,i)=>`
-    <tr><td class="col-no">${i+1}</td><td class="cell-name"><span class="ta-val">${escapeHtml(t)}</span>${t===settings.tahunAktif?'<span class="tag tag-bulanan">Aktif</span>':''}</td>
-    <td class="col-act col-act-wide"><div class="row-actions">
-      ${t!==settings.tahunAktif ? `<button class="btn btn-ghost btn-sm" onclick="setTahunAktif('${t}')">Jadikan Aktif</button>`:''}
-      <button class="btn btn-danger btn-sm" onclick="deleteTahun('${t}')">Hapus</button>
-    </div></td></tr>`).join('');
-
   return `
-    <div class="settings-grid">
     <div class="card">
       <div class="card-head">
         <div><h3>Kelola Jabatan</h3><div class="hint">Daftar jabatan induk waka. Dipakai sebagai sumber pilihan jabatan saat menambah data waka.</div></div>
@@ -3418,23 +3447,6 @@ function renderSettingsPage(){
         <tbody>${jabatanRows || `<tr class="empty-row"><td colspan="${bulkEnabled()?4:3}">Belum ada data jabatan.</td></tr>`}</tbody>
       </table>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <div><h3>Kelola Tahun Ajaran</h3><div class="hint">Tahun ajaran aktif digunakan sebagai acuan periode pelaporan.</div></div>
-        <div class="toolbar">
-          <input type="text" id="fTahunBaru" placeholder="Contoh: 2026/2027" style="width:150px;">
-          <button class="btn btn-primary btn-sm" onclick="addTahun()">+ Tambah</button>
-        </div>
-      </div>
-      <div class="tbl-wrap">
-      <table class="tbl-settings">
-        <thead><tr><th class="col-no">No</th><th>Tahun Ajaran</th><th class="col-act col-act-wide">Aksi</th></tr></thead>
-        <tbody>${tahunRows || `<tr class="empty-row"><td colspan="3">Belum ada tahun ajaran.</td></tr>`}</tbody>
-      </table>
-      </div>
-    </div>
     </div>
 
     ${renderWaIconSettings()}
