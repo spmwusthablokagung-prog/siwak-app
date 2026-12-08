@@ -243,6 +243,34 @@ input[type="month"]::-webkit-calendar-picker-indicator{
 .subtabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap;}
 .subtab{padding:8px 15px;border-radius:8px;font-size:13px;font-weight:600;background:var(--surface);border:1px solid var(--line);color:var(--muted);}
 .subtab.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+/* ---------- FILTER: tampilan elegan (teal & emas) ---------- */
+:root{--accent-ring:rgba(192,138,46,.30);--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23C08A2E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");}
+.fbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:14px 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--surface) 0%,var(--surface-2) 100%);}
+.fgroup{display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 14px;min-height:40px;background:var(--surface);border:1px solid var(--line);border-radius:999px;box-shadow:0 1px 2px rgba(15,59,60,.06),0 4px 14px -8px rgba(15,59,60,.22);transition:border-color .18s,box-shadow .18s;}
+.fgroup:hover{border-color:rgba(192,138,46,.6);}
+.fgroup:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring),0 4px 14px -8px rgba(15,59,60,.22);}
+.flabel{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);white-space:nowrap;}
+.fgroup input,.toolbar .fgroup input,.fgroup select,.toolbar .fgroup select{border:none !important;background:transparent !important;outline:none;box-shadow:none !important;padding:6px 8px;font-size:13.5px;font-weight:600;color:var(--ink);border-radius:999px;min-width:0;width:auto;}
+.fgroup select,.toolbar .fgroup select{-webkit-appearance:none;appearance:none;padding-right:28px;min-width:110px;cursor:pointer;background-image:var(--chev) !important;background-repeat:no-repeat !important;background-position:right 9px center !important;}
+.fgroup option{color:var(--ink);background:var(--surface);}
+.fstep{width:28px;height:28px;flex-shrink:0;border-radius:50%;border:1px solid var(--line);background:var(--surface-2);color:var(--accent);font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0 0 2px;transition:all .15s;}
+.fstep:hover{background:var(--accent);border-color:var(--accent);color:#221a08;transform:scale(1.06);}
+.fnow{border:1px solid var(--accent);background:var(--accent-soft);color:var(--ink);font-size:12px;font-weight:700;padding:7px 14px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;transition:all .15s;letter-spacing:.01em;}
+.fnow:hover{background:var(--accent);color:#221a08;box-shadow:0 4px 12px -4px rgba(192,138,46,.6);}
+.freset{border:none;background:transparent;color:var(--danger);font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;transition:background .15s;}
+.freset:hover{background:var(--danger-soft);}
+.fcount{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);padding:7px 14px;border-radius:999px;background:var(--surface);border:1px dashed var(--line);}
+.fcount b{color:var(--ink);font-family:var(--font-head);}
+.fcount::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-ring);}
+.fdiv{width:1px;height:24px;background:linear-gradient(180deg,transparent,var(--line),transparent);}
+.seg{display:inline-flex;padding:3px;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;box-shadow:inset 0 1px 2px rgba(15,59,60,.08);}
+.seg-btn{border:none;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;padding:8px 15px;border-radius:999px;transition:all .18s;white-space:nowrap;}
+.seg-btn:hover{color:var(--ink);}
+.seg-btn.on{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;box-shadow:0 3px 10px -2px rgba(15,59,60,.35),inset 0 0 0 1px rgba(227,178,79,.55);}
+:root[data-theme="dark"] .seg-btn.on{color:#0B1D1A;}
+:root[data-theme="dark"] .fgroup,:root[data-theme="dark"] .fcount{box-shadow:none;}
+.section-title .toolbar{gap:8px;}
+
 
 /* ---------- MODAL ---------- */
 .modal-overlay{position:fixed;inset:0;background:rgba(15,25,22,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;}
@@ -1233,10 +1261,9 @@ function renderDashboard(){
     </div>
     <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
       <h3>Prosentase Program &mdash; ${isWaka?'Saya':'Global'}</h3>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <label style="font-size:12.5px;color:var(--muted);">Bulan:</label>
-        <input type="month" value="${escapeHtml(dashBulan)}" onchange="onDashBulan(this.value)">
-        ${dashBulan!==nowBulan ? `<button class="btn btn-ghost btn-sm" onclick="resetDashBulan()">Bulan Ini</button>` : ''}
+      <div class="toolbar">
+        ${fGroup('Bulan', `<input type="month" value="${escapeHtml(dashBulan)}" onchange="onDashBulan(this.value)">`)}
+        ${dashBulan!==nowBulan ? fNow('resetDashBulan()', 'Bulan Ini') : ''}
       </div>
     </div>
     <div class="prog-grid">${cards}</div>
@@ -1528,6 +1555,14 @@ function labelForPeriod(jenis, period){
   if(jenis==='bulanan'){ const p = String(period).split('-'); return (bulanList[Number(p[1])-1]||period) + ' ' + p[0]; }
   return 'Tahun ' + period;
 }
+/* ---------- Komponen filter (tampilan seragam) ---------- */
+function fGroup(label, inner){ return `<div class="fgroup"><span class="flabel">${label}</span>${inner}</div>`; }
+function fStep(onclick, dir, title){ return `<button class="fstep" onclick="${onclick}" title="${title}" aria-label="${title}">${dir<0 ? '&#8249;' : '&#8250;'}</button>`; }
+function fNow(onclick, text){ return `<button class="fnow" onclick="${onclick}">&#10022; ${text}</button>`; }
+function fReset(onclick, text){ return `<button class="freset" onclick="${onclick}">&#8634; ${text || 'Reset'}</button>`; }
+function fSeg(items, active, mkClick){
+  return `<div class="seg">${items.map(it=>`<button class="seg-btn ${it[0]===active?'on':''}" onclick="${mkClick(it[0])}">${it[1]}</button>`).join('')}</div>`;
+}
 function renderProgPeriodControl(jenis){
   const key = selectedProgPeriod(jenis);
   const isNow = key===currentPeriod(jenis);
@@ -1542,21 +1577,17 @@ function renderProgPeriodControl(jenis){
   }
   const lbl = {mingguan:'Tanggal', bulanan:'Bulan', tahunan:'Tahun'}[jenis];
   const nowLbl = {mingguan:'Minggu Ini', bulanan:'Bulan Ini', tahunan:'Tahun Ini'}[jenis];
-  return `
-          <label style="font-size:12.5px;color:var(--muted);margin-right:2px;">${lbl}:</label>
-          ${input}
-          ${isNow ? '' : `<button class="btn btn-ghost btn-sm" onclick="resetProgPeriod('${jenis}')">${nowLbl}</button>`}`;
+  return fGroup(lbl, fStep(`shiftProgPeriod('${jenis}',-1)`, -1, 'Sebelumnya') + input + fStep(`shiftProgPeriod('${jenis}',1)`, 1, 'Berikutnya'))
+    + (isNow ? '' : fNow(`resetProgPeriod('${jenis}')`, nowLbl));
 }
 function renderProgramFilterBar(jenis, programsAll, shownCount, wakas, isWaka){
   const f = getProgramFilter(jenis);
-  const sel = (key, label, options)=>`
-    <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);">${label}
-      <select style="width:auto;min-width:120px;" onchange="setProgramFilter('${jenis}','${key}',this.value)">
+  const sel = (key, label, options)=> fGroup(label, `
+      <select onchange="setProgramFilter('${jenis}','${key}',this.value)">
         <option value="">Semua</option>
         <option value="__none" ${f[key]==='__none'?'selected':''}>Belum ditentukan</option>
         ${options.map(o=>`<option value="${escapeHtml(String(o.v))}" ${String(f[key]||'')===String(o.v)?'selected':''}>${escapeHtml(String(o.t))}</option>`).join('')}
-      </select>
-    </label>`;
+      </select>`);
   const parts = [];
   if(jenis==='mingguan'){
     parts.push(sel('hari','Hari', HARI_PROGRAM.map(x=>({v:x,t:x}))));
@@ -1568,13 +1599,11 @@ function renderProgramFilterBar(jenis, programsAll, shownCount, wakas, isWaka){
   if(!isWaka) parts.push(sel('waka','Waka', wakas.map(w=>({v:w.id,t:w.nama}))));
   const aktif = isProgramFilterActive(jenis);
   return `
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);">
-      <span style="display:flex;align-items:center;gap:8px;">${renderProgPeriodControl(jenis)}</span>
-      ${parts.length ? `<span style="width:1px;height:20px;background:var(--line);"></span>
-      <span style="font-size:12.5px;font-weight:600;">Filter</span>
-      ${parts.join('')}` : ''}
-      ${aktif ? `<button class="btn btn-ghost btn-sm" onclick="resetProgramFilter('${jenis}')">Reset Filter</button>` : ''}
-      <span style="font-size:12.5px;color:var(--muted);margin-left:auto;">${shownCount} dari ${programsAll.length} program</span>
+    <div class="fbar">
+      ${renderProgPeriodControl(jenis)}
+      ${parts.length ? `<span class="fdiv"></span>${parts.join('')}` : ''}
+      ${aktif ? fReset(`resetProgramFilter('${jenis}')`, 'Reset Filter') : ''}
+      <span class="fcount"><b>${shownCount}</b> dari ${programsAll.length} program</span>
     </div>`;
 }
 /* Sel Waka pada tabel program: nama di atas, jabatan di bawahnya */
@@ -1673,6 +1702,12 @@ function applyHarianWakaFilter(list){
   if(f==='__none') return list.filter(p=>!p.wakaId);
   return list.filter(p=>p.wakaId===f);
 }
+function shiftHarianDate(n){
+  const cur = window._harianFilterDate || todayHarianStr();
+  const d = parseLocalDate(cur);
+  d.setDate(d.getDate() + n);
+  onHarianDateChange(localDateStr(d));
+}
 function setHarianWakaFilter(val){ window._harianWaka = val || ''; render(); }
 function resetHarianFilter(){ window._harianWaka = ''; render(); }
 function renderProgramHarianPage(){
@@ -1744,23 +1779,16 @@ function renderProgramHarianPage(){
           ${canAccess('tambahProgram') ? `<button class="btn btn-primary" onclick="openProgramModal(null,'harian')">+ Tambah Program Harian</button>` : ''}
         </div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);">
-        <span style="display:flex;align-items:center;gap:8px;">
-          <label style="font-size:12.5px;color:var(--muted);margin-right:2px;">Tanggal:</label>
-          <input type="date" value="${selectedDate}" onchange="onHarianDateChange(this.value)">
-          ${selectedDate!==todayHarianStr() ? `<button class="btn btn-ghost btn-sm" onclick="onHarianDateChange('${todayHarianStr()}')">Hari Ini</button>` : ''}
-        </span>
-        ${isWaka ? '' : `<span style="width:1px;height:20px;background:var(--line);"></span>
-        <span style="font-size:12.5px;font-weight:600;">Filter</span>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);">Waka
-          <select style="width:auto;min-width:120px;" onchange="setHarianWakaFilter(this.value)">
+      <div class="fbar">
+        ${fGroup('Tanggal', fStep('shiftHarianDate(-1)', -1, 'Hari sebelumnya') + `<input type="date" value="${selectedDate}" onchange="onHarianDateChange(this.value)">` + fStep('shiftHarianDate(1)', 1, 'Hari berikutnya'))}
+        ${selectedDate!==todayHarianStr() ? fNow(`onHarianDateChange('${todayHarianStr()}')`, 'Hari Ini') : ''}
+        ${isWaka ? '' : `<span class="fdiv"></span>${fGroup('Waka', `<select onchange="setHarianWakaFilter(this.value)">
             <option value="">Semua</option>
             <option value="__none" ${window._harianWaka==='__none'?'selected':''}>Belum ditentukan</option>
             ${wakas.map(w=>`<option value="${escapeHtml(String(w.id))}" ${String(window._harianWaka||'')===String(w.id)?'selected':''}>${escapeHtml(String(w.nama))}</option>`).join('')}
-          </select>
-        </label>`}
-        ${window._harianWaka ? `<button class="btn btn-ghost btn-sm" onclick="resetHarianFilter()">Reset Filter</button>` : ''}
-        <span style="font-size:12.5px;color:var(--muted);margin-left:auto;">${programs.length} dari ${programsAllCount} program</span>
+          </select>`)}`}
+        ${window._harianWaka ? fReset('resetHarianFilter()', 'Reset Filter') : ''}
+        <span class="fcount"><b>${programs.length}</b> dari ${programsAllCount} program</span>
       </div>
       ${liburBannerHtml(selectedDate)}
       <div class="tbl-wrap tbl-sticky">
@@ -2416,9 +2444,9 @@ function renderApprovePage(){
       <div class="card-head">
         <div><h3>Approve Program</h3><div class="hint">Tinjau, setujui, tolak, atau edit setiap pengajuan program yang masuk.</div></div>
         <div class="toolbar">
-          <select id="approveFilterSelect" onchange="onApproveFilterChange(this.value)">
+          ${fGroup('Status', `<select id="approveFilterSelect" onchange="onApproveFilterChange(this.value)">
             ${filterOpts.map(([v,l])=>`<option value="${v}" ${filter===v?'selected':''}>${l}</option>`).join('')}
-          </select>
+          </select>`)}
         </div>
       </div>
       ${adminToolbar ? `<div class="card-head" style="border-top:1px solid var(--line);">${adminToolbar}</div>` : ''}
@@ -2551,7 +2579,7 @@ function renderRekapPage(sub){
     <div class="card">
       <div class="card-head">
         <div><h3>Rekap Program ${jenisLabel(jenis)}</h3><div class="hint">Total program ${jenisLabel(jenis).toLowerCase()} terdaftar: ${totalProg}</div></div>
-        <div class="toolbar">${rekapRangeModeSwitch(jenis)}<label style="font-size:12.5px;color:var(--muted);margin-right:6px;">Periode:</label>${periodInputHtml}<button class="btn btn-primary btn-sm" style="margin-left:10px;" onclick="printRekap()">Cetak Laporan</button></div>
+        <div class="toolbar">${rekapRangeModeSwitch(jenis)}${fGroup('Periode', periodInputHtml)}<button class="btn btn-primary btn-sm" style="margin-left:4px;" onclick="printRekap()">Cetak Laporan</button></div>
       </div>
       ${liburDay ? liburBannerHtml(activePeriod) : ''}
       <div class="tbl-wrap">
@@ -2577,9 +2605,11 @@ function setRekapRangeMode(jenis, m){
 }
 function rekapRangeModeSwitch(jenis){
   const m = rekapRangeMode(jenis);
-  const b = (k,l)=>`<button class="btn btn-sm ${m===k?'btn-primary':'btn-ghost'}" onclick="setRekapRangeMode('${jenis}','${k}')">${l}</button>`;
   const dasarLbl = jenis==='mingguan' ? 'Per Minggu' : (jenis==='bulanan' ? 'Per Bulan' : (jenis==='tahunan' ? 'Per Tahun' : 'Per Hari'));
-  return `<span style="display:inline-flex;gap:4px;margin-right:12px;">${b('dasar', dasarLbl)}${(jenis==='bulanan' || jenis==='tahunan') ? '' : b('bulan','Per Bulan')}${b('tahun','Per Tahun Ajaran')}</span>`;
+  const items = [['dasar', dasarLbl]];
+  if(!(jenis==='bulanan' || jenis==='tahunan')) items.push(['bulan', 'Per Bulan']);
+  items.push(['tahun', 'Per Tahun Ajaran']);
+  return fSeg(items, m, k=>`setRekapRangeMode('${jenis}','${k}')`);
 }
 /* Tahun ajaran mengikuti Pengaturan > Kelola Tahun Ajaran:
    daftar pilihan = settings.tahunAjaran, bawaan = settings.tahunAktif.
@@ -2883,9 +2913,8 @@ function renderRekapRange(jenis, mode, wakas, progList, submissions){
 
   if(mode==='bulan'){
     const bulan = selectedRekapBulan();
-    controls = `<label style="font-size:12.5px;color:var(--muted);margin-right:6px;">Bulan:</label>
-      <input type="month" value="${escapeHtml(bulan)}" onchange="onRekapHarianBulan(this.value)">
-      ${bulan!==nowBulan ? `<button class="btn btn-ghost btn-sm" onclick="resetRekapHarianRange()">Bulan Ini</button>` : ''}`;
+    controls = fGroup('Bulan', `<input type="month" value="${escapeHtml(bulan)}" onchange="onRekapHarianBulan(this.value)">`)
+      + (bulan!==nowBulan ? fNow('resetRekapHarianRange()', 'Bulan Ini') : '');
     title = `Rekap Program ${jenisLabel(jenis)} &mdash; Satu Bulan`;
     const st0 = statRekapBulan(jenis, [], byProgram, bulan, today, progById);
     const wkAll = jenis==='mingguan' ? weeksOfMonth(bulan) : [];
@@ -2959,11 +2988,10 @@ function renderRekapRange(jenis, mode, wakas, progList, submissions){
     }
     const taFound = taOptions.find(o=>o.start===ta);
     const taLabel = taFound ? taFound.label : (ta+'/'+(ta+1));
-    controls = `<label style="font-size:12.5px;color:var(--muted);margin-right:6px;">Tahun Ajaran:</label>
-      <select style="width:auto;" onchange="onRekapHarianTA(this.value)">
+    controls = fGroup('Tahun Ajaran', `<select onchange="onRekapHarianTA(this.value)">
         ${taOptions.map(o=>`<option value="${o.start}" ${o.start===ta?'selected':''}>${escapeHtml(o.label)}</option>`).join('')}
-      </select>
-      ${ta!==nowTA ? `<button class="btn btn-ghost btn-sm" onclick="resetRekapHarianRange()">Tahun Ajaran Aktif</button>` : ''}`;
+      </select>`)
+      + (ta!==nowTA ? fNow('resetRekapHarianRange()', 'Tahun Ajaran Aktif') : '');
     title = `Rekap Program ${jenisLabel(jenis)} &mdash; Satu Tahun Ajaran`;
     hint = `Tahun ajaran ${escapeHtml(taLabel)} (${taRangeText(ta)}) &middot; sesuai menu Tahun Ajaran &middot; ${jenis==='bulanan' ? 'prosentase per bulan = program selesai / jumlah program bulanan' : (jenis==='harian' ? 'prosentase per bulan = selesai / (jumlah program &times; hari efektif, tanpa hari libur)' : (jenis==='mingguan' ? 'prosentase per bulan = selesai / jumlah pelaksanaan program pada bulan itu (sesuai hari program)' : (jenis==='tahunan' ? 'prosentase per bulan = program selesai / program yang dijadwalkan pada bulan itu (sesuai kolom Bulan di Data Program, disetujui pada tahun kalender bulan tersebut)' : 'prosentase per bulan = selesai / (jumlah program &times; '+unit+' berjalan)')))}`;
     const months = taMonths(ta);
@@ -3103,15 +3131,13 @@ function renderRekapAll(){
   const warnHtml = warnInner ? `<div style="padding:10px 20px;border-bottom:1px solid var(--line);font-size:12.5px;background:var(--accent-soft,#fff7e6);">${warnInner}</div>` : '';
 
   let controls, title, hint;
-  const sw = (k,l)=>`<button class="btn btn-sm ${mode===k?'btn-primary':'btn-ghost'}" onclick="setRekapAllMode('${k}')">${l}</button>`;
-  const modeSwitch = `<span style="display:inline-flex;gap:4px;margin-right:12px;">${sw('bulan','Per Bulan')}${sw('tahun','Per Tahun Ajaran')}</span>`;
+  const modeSwitch = fSeg([['bulan','Per Bulan'],['tahun','Per Tahun Ajaran']], mode, k=>`setRekapAllMode('${k}')`);
   const rumus = 'tiap kolom jenis = selesai/target, dihitung sama dengan halaman rekap masing-masing &middot; Gabungan = rata-rata prosentase jenis yang punya target (tiap jenis berbobot sama)';
   if(mode==='bulan'){
     const bulan = selectedRekapBulan();
     const nowBulan = todayHarianStr().slice(0,7);
-    controls = `<label style="font-size:12.5px;color:var(--muted);margin-right:6px;">Bulan:</label>
-      <input type="month" value="${escapeHtml(bulan)}" onchange="onRekapHarianBulan(this.value)">
-      ${bulan!==nowBulan ? `<button class="btn btn-ghost btn-sm" onclick="resetRekapHarianRange()">Bulan Ini</button>` : ''}`;
+    controls = fGroup('Bulan', `<input type="month" value="${escapeHtml(bulan)}" onchange="onRekapHarianBulan(this.value)">`)
+      + (bulan!==nowBulan ? fNow('resetRekapHarianRange()', 'Bulan Ini') : '');
     title = 'Rekap All &mdash; Satu Bulan';
     hint = `${escapeHtml(labelBulanKey(bulan))} &middot; ${rumus}`;
   } else {
@@ -3121,11 +3147,10 @@ function renderRekapAll(){
     if(taOptions.length===0){ for(let y=nowTA-4; y<=nowTA+1; y++) taOptions.push({label: y+'/'+(y+1), start:y}); }
     const taFound = taOptions.find(o=>o.start===ta);
     const taLabel = taFound ? taFound.label : (ta+'/'+(ta+1));
-    controls = `<label style="font-size:12.5px;color:var(--muted);margin-right:6px;">Tahun Ajaran:</label>
-      <select style="width:auto;" onchange="onRekapHarianTA(this.value)">
+    controls = fGroup('Tahun Ajaran', `<select onchange="onRekapHarianTA(this.value)">
         ${taOptions.map(o=>`<option value="${o.start}" ${o.start===ta?'selected':''}>${escapeHtml(o.label)}</option>`).join('')}
-      </select>
-      ${ta!==nowTA ? `<button class="btn btn-ghost btn-sm" onclick="resetRekapHarianRange()">Tahun Ajaran Aktif</button>` : ''}`;
+      </select>`)
+      + (ta!==nowTA ? fNow('resetRekapHarianRange()', 'Tahun Ajaran Aktif') : '');
     title = 'Rekap All &mdash; Satu Tahun Ajaran';
     hint = `Tahun ajaran ${escapeHtml(taLabel)} (${taRangeText(ta)}) &middot; sesuai menu Tahun Ajaran &middot; kolom Tahunan = seluruh program tahunan dalam satu tahun ajaran &middot; ${rumus}`;
   }
@@ -3245,10 +3270,10 @@ function printRekap(){
 function rekapWeekControl(){
   const key = (window._rekapPeriod && window._rekapPeriod.mingguan) || currentWeekStr();
   const r = weekRange(key);
-  return `<button class="btn btn-ghost btn-sm" onclick="shiftRekapWeek(-1)" title="Minggu sebelumnya">&#8249;</button>
-    <input type="date" id="rekapPeriod" value="${r ? localDateStr(r.start) : ''}" onchange="onRekapWeekPick(this.value)" title="Pilih tanggal mana saja dalam minggu yang dimaksud">
-    <button class="btn btn-ghost btn-sm" onclick="shiftRekapWeek(1)" title="Minggu berikutnya">&#8250;</button>
-    <span style="font-size:12.5px;color:var(--muted);margin-left:8px;">${escapeHtml(weekLabel(key))}</span>`;
+  return fStep('shiftRekapWeek(-1)', -1, 'Minggu sebelumnya') +
+    `<input type="date" id="rekapPeriod" value="${r ? localDateStr(r.start) : ''}" onchange="onRekapWeekPick(this.value)" title="Pilih tanggal mana saja dalam minggu yang dimaksud">` +
+    fStep('shiftRekapWeek(1)', 1, 'Minggu berikutnya') +
+    `<span style="font-size:12px;color:var(--muted);padding-right:10px;white-space:nowrap;">${escapeHtml(weekLabel(key))}</span>`;
 }
 function onRekapWeekPick(v){
   if(!v) return;
@@ -3264,10 +3289,10 @@ function shiftRekapWeek(n){
 function rekapHarianControl(){
   const cur = (window._rekapPeriod && window._rekapPeriod.harian) || todayHarianStr();
   const isToday = cur===todayHarianStr();
-  return `<button class="btn btn-ghost btn-sm" style="font-size:20px;line-height:1;padding:3px 12px;" onclick="shiftRekapHarian(-1)" title="Hari sebelumnya" aria-label="Hari sebelumnya">&#8249;</button>
-    <input type="date" id="rekapPeriod" value="${escapeHtml(cur)}" onchange="onRekapPeriodChange('harian', this.value)">
-    <button class="btn btn-ghost btn-sm" style="font-size:20px;line-height:1;padding:3px 12px;" onclick="shiftRekapHarian(1)" title="Hari berikutnya" aria-label="Hari berikutnya">&#8250;</button>
-    ${isToday ? '' : `<button class="btn btn-ghost btn-sm" onclick="onRekapPeriodChange('harian', '${todayHarianStr()}')">Hari Ini</button>`}`;
+  return fStep('shiftRekapHarian(-1)', -1, 'Hari sebelumnya') +
+    `<input type="date" id="rekapPeriod" value="${escapeHtml(cur)}" onchange="onRekapPeriodChange('harian', this.value)">` +
+    fStep('shiftRekapHarian(1)', 1, 'Hari berikutnya') +
+    (isToday ? '' : fNow(`onRekapPeriodChange('harian', '${todayHarianStr()}')`, 'Hari Ini'));
 }
 function shiftRekapHarian(n){
   const cur = (window._rekapPeriod && window._rekapPeriod.harian) || todayHarianStr();
