@@ -905,7 +905,8 @@ const MENU_DEFS = [
     {key:'harian', label:'Rekap Harian'},
     {key:'mingguan', label:'Rekap Mingguan'},
     {key:'bulanan', label:'Rekap Bulanan'},
-    {key:'tahunan', label:'Rekap Tahunan'}
+    {key:'tahunan', label:'Rekap Tahunan'},
+    {key:'all', label:'Rekap All'}
   ]},
   {key:'user', label:'User', icon:'&#128100;', subs:[
     {key:'akun', label:'Akun'},
@@ -1156,7 +1157,7 @@ function currentPeriod(jenis){
   if(jenis==='bulanan') return currentMonthStr();
   if(jenis==='tahunan') return currentYearStr();
 }
-function jenisLabel(j){ return {harian:'Harian',mingguan:'Mingguan',bulanan:'Bulanan',tahunan:'Tahunan'}[j] || j; }
+function jenisLabel(j){ return {harian:'Harian',mingguan:'Mingguan',bulanan:'Bulanan',tahunan:'Tahunan',all:'All'}[j] || j; }
 
 /* =========================================================
    DASHBOARD
@@ -1612,6 +1613,8 @@ function renderProgramPage(jenisSub){
       else if(current.status==='disetujui') ajukanBtn = `<span class="tag tag-bulanan">&#10003; Selesai</span>`;
       else if(current.status==='ditolak') ajukanBtn = `<span class="tag tag-tahunan">Ditolak</span>`;
       else ajukanBtn = `<span class="tag" style="background:var(--surface-2);color:var(--muted);">Menunggu</span>`;
+    } else if(!current && !programAktifDiPeriode(p, p.jenis, selPeriod)){
+      ajukanBtn = `<button class="btn btn-sm" style="background:var(--surface-2);color:var(--muted);cursor:default;" disabled title="Program ini tidak berlaku pada periode yang dipilih">Di luar masa berlaku</button>`;
     } else if(!current && isFuturePeriod){
       ajukanBtn = `<button class="btn btn-sm" style="background:var(--surface-2);color:var(--muted);cursor:default;" disabled title="Periode ini belum dimulai">Belum periodenya</button>`;
     } else if(!current){
@@ -1628,7 +1631,7 @@ function renderProgramPage(jenisSub){
     <tr>
       ${bulkCheckboxRowCell('programs', p.id)}
       <td>${i+1}</td>
-      <td>${escapeHtml(p.nama)}</td>
+      <td>${escapeHtml(p.nama)}${masaBerlakuHtml(p)}</td>
       ${extraCols.map(c=>{ const v = c.auto ? c.auto() : p[c.key]; return `<td>${v ? escapeHtml(String(v)) : '<span style="color:var(--muted);">-</span>'}</td>`; }).join('')}
       <td>${wakaNamaJabatanHtml(p.wakaId)}</td>
       <td><div class="row-actions center">
@@ -1684,7 +1687,7 @@ function renderProgramHarianPage(){
   if(isWaka) programs = programs.filter(p=>isMyWakaId(p.wakaId));
   const programsAllCount = programs.length;
   programs = applyHarianWakaFilter(programs);
-  const eligiblePrograms = programs.filter(p=>!!wakaMap[p.wakaId]);
+  const eligiblePrograms = programs.filter(p=>!!wakaMap[p.wakaId] && programAktifDiBulan(p, selectedDate));
   const allDone = eligiblePrograms.length>0 && eligiblePrograms.every(p=>{
     const cur = submissions.find(s=>s.programId===p.id && s.periode===selectedDate);
     return !!cur && cur.status!=='ditolak';
@@ -1697,7 +1700,8 @@ function renderProgramHarianPage(){
       if(current.status==='disetujui') statusLabel = `<span class="tag tag-bulanan">Selesai</span>`;
       else if(current.status==='ditolak') statusLabel = `<span class="tag tag-tahunan">Ditolak</span>`;
     }
-    const hasPelaksana = !!p.wakaId;
+    const aktifHariIni = programAktifDiBulan(p, selectedDate);
+    const hasPelaksana = !!p.wakaId && aktifHariIni;
     const waktu = isChecked && current.diajukanPada ? formatDateTime(current.diajukanPada) : '<span style="color:var(--muted);">-</span>';
     let ketepatan = '<span style="color:var(--muted);">-</span>';
     if(isChecked && current.diajukanPada){
@@ -1708,7 +1712,7 @@ function renderProgramHarianPage(){
     <tr>
       ${bulkCheckboxRowCell('programsHarian', p.id)}
       <td>${i+1}</td>
-      <td>${escapeHtml(p.nama)}</td>
+      <td>${escapeHtml(p.nama)}${masaBerlakuHtml(p)}${aktifHariIni ? '' : '<div style="font-size:11.5px;color:#b45309;">Di luar masa berlaku pada tanggal ini</div>'}</td>
       <td>${wakaNamaJabatanHtml(p.wakaId)}</td>
       <td>
         <label style="display:flex;align-items:center;gap:8px;cursor:${(hasPelaksana && canAccess('centangHarian'))?'pointer':'not-allowed'};">
@@ -1876,6 +1880,7 @@ function toggleHarianSelesai(programId, checked){
   const pelaksana = load('wakas', []).find(w=>w.id===p.wakaId);
   if(!pelaksana){ toast('Tentukan Waka Penanggung Jawab program ini terlebih dahulu lewat tombol Edit'); render(); return; }
   const period = window._harianFilterDate || todayHarianStr();
+  if(checked && !programAktifDiBulan(p, period)){ toast('Program ini tidak berlaku pada tanggal tersebut'); render(); return; }
   const list = load('submissions', []);
   const idx = list.findIndex(s=>s.programId===programId && s.periode===period);
   if(checked){
@@ -1905,7 +1910,7 @@ function toggleHarianSelesaiSemua(checked){
   let programs = load('programs', []).filter(p=>p.jenis==='harian');
   if(isWaka) programs = programs.filter(p=>isMyWakaId(p.wakaId));
   programs = applyHarianWakaFilter(programs);
-  const eligible = programs.filter(p=>wakaIds.has(p.wakaId));
+  const eligible = programs.filter(p=>wakaIds.has(p.wakaId) && programAktifDiBulan(p, period));
   if(eligible.length===0){ toast('Belum ada program harian dengan waka penanggung jawab'); render(); return; }
   const list = load('submissions', []);
   const nowIso = new Date().toISOString();
@@ -2174,6 +2179,13 @@ function openProgramModal(id, defaultJenis){
         ${_tahunList.map(y=>`<option value="${y}" ${p&&String(p.tahun)===String(y)?'selected':''}>${y}</option>`).join('')}
       </select>
     </div>
+    <div class="field"><label>Masa Berlaku Program <span style="font-weight:400;color:var(--muted);">(opsional)</span></label>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <div style="flex:1;"><div style="font-size:11.5px;color:var(--muted);margin-bottom:3px;">Berlaku Mulai</div><input type="month" id="fProgMulai" value="${p ? escapeHtml(normYM(p.mulai)) : ''}"></div>
+        <div style="flex:1;"><div style="font-size:11.5px;color:var(--muted);margin-bottom:3px;">Berlaku Sampai</div><input type="month" id="fProgSampai" value="${p ? escapeHtml(normYM(p.sampai)) : ''}"></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:5px;">Kosongkan jika tanpa batas. Di luar rentang ini program tidak ikut dihitung di rekap, sedangkan riwayat pengajuannya tetap tersimpan. Untuk program yang tidak dipakai lagi, isi Berlaku Sampai, jangan dihapus.</div>
+    </div>
   `;
   openModal(id?'Edit Program':'Tambah Program', body, ()=>{
     const nama = document.getElementById('fProgNama').value.trim();
@@ -2182,13 +2194,16 @@ function openProgramModal(id, defaultJenis){
     const hari = (jenis==='mingguan' && document.getElementById('fProgHari')) ? document.getElementById('fProgHari').value : '';
     const bulan = (jenis==='tahunan' && document.getElementById('fProgBulan')) ? document.getElementById('fProgBulan').value : '';
     const tahun = (jenis==='tahunan' && document.getElementById('fProgTahun')) ? document.getElementById('fProgTahun').value : '';
+    const mulai = document.getElementById('fProgMulai') ? document.getElementById('fProgMulai').value : '';
+    const sampai = document.getElementById('fProgSampai') ? document.getElementById('fProgSampai').value : '';
     if(!nama){ toast('Nama program wajib diisi'); return false; }
+    if(mulai && sampai && mulai > sampai){ toast('Berlaku Mulai tidak boleh lebih akhir dari Berlaku Sampai'); return false; }
     const list = load('programs', []);
     if(p){
       const idx = list.findIndex(x=>x.id===id);
-      list[idx] = {...list[idx], nama, jenis, wakaId, hari, bulan, tahun};
+      list[idx] = {...list[idx], nama, jenis, wakaId, hari, bulan, tahun, mulai, sampai};
     } else {
-      list.push({id:uid(), nama, jenis, wakaId, hari, bulan, tahun});
+      list.push({id:uid(), nama, jenis, wakaId, hari, bulan, tahun, mulai, sampai});
     }
     save('programs', list);
     render();
@@ -2480,6 +2495,7 @@ function openApproveDecisionModal(subId, decision){
    REKAP PROGRAM
 ========================================================= */
 function renderRekapPage(sub){
+  if(sub==='all') return renderRekapAll();
   const jenis = sub;
   const isWaka = session && session.role==='waka';
   const myWakaId = isWaka ? getMyWakaId() : null;
@@ -2489,7 +2505,7 @@ function renderRekapPage(sub){
   if(isWaka) wakas = myWakaId ? wakas.filter(w=>isMyWakaId(w.id)) : [];
   const progOfJenis = programs.filter(p=>p.jenis===jenis);
   const totalProg = progOfJenis.length;
-  if((jenis==='harian' || jenis==='mingguan' || jenis==='bulanan') && rekapRangeMode(jenis)!=='dasar') return renderRekapRange(jenis, rekapRangeMode(jenis), wakas, progOfJenis, submissions);
+  if(rekapRangeMode(jenis)!=='dasar') return renderRekapRange(jenis, rekapRangeMode(jenis), wakas, progOfJenis, submissions);
 
   const periodInputHtml = {
     harian: rekapHarianControl(),
@@ -2503,9 +2519,10 @@ function renderRekapPage(sub){
   const liburDay = jenis==='harian' ? liburInfo(activePeriod) : null;
 
   const rows = wakas.map((w,i)=>{
-    const myPrograms = progOfJenis.filter(p=>p.wakaId===w.id);
+    const myPrograms = progOfJenis.filter(p=>p.wakaId===w.id && programAktifDiPeriode(p, jenis, activePeriod));
     const jumlahProgram = myPrograms.length;
-    const matched = submissions.filter(s=>s.jenis===jenis && s.wakaId===w.id && s.periode===activePeriod);
+    const nonaktifIds = new Set(progOfJenis.filter(p=>p.wakaId===w.id && !programAktifDiPeriode(p, jenis, activePeriod)).map(p=>p.id));
+    const matched = submissions.filter(s=>s.jenis===jenis && s.wakaId===w.id && String(s.periode)===String(activePeriod) && !nonaktifIds.has(s.programId));
     const selesai = matched.filter(m=>m.status==='disetujui');
     const jumlahSelesai = selesai.length;
     const pct = jumlahProgram>0 ? Math.round((jumlahSelesai/jumlahProgram)*100) : 0;
@@ -2525,7 +2542,7 @@ function renderRekapPage(sub){
       </tr>`;
   }).join('');
 
-  const subtabs = ['harian','mingguan','bulanan','tahunan'].map(j=>`
+  const subtabs = ['harian','mingguan','bulanan','tahunan','all'].map(j=>`
     <div class="subtab ${j===jenis?'active':''}" onclick="navigate('rekap','${j}')" style="cursor:pointer;">${jenisLabel(j)}</div>
   `).join('');
 
@@ -2534,7 +2551,7 @@ function renderRekapPage(sub){
     <div class="card">
       <div class="card-head">
         <div><h3>Rekap Program ${jenisLabel(jenis)}</h3><div class="hint">Total program ${jenisLabel(jenis).toLowerCase()} terdaftar: ${totalProg}</div></div>
-        <div class="toolbar">${(jenis==='harian' || jenis==='mingguan' || jenis==='bulanan') ? rekapRangeModeSwitch(jenis) : ''}<label style="font-size:12.5px;color:var(--muted);margin-right:6px;">Periode:</label>${periodInputHtml}<button class="btn btn-primary btn-sm" style="margin-left:10px;" onclick="printRekap()">Cetak Laporan</button></div>
+        <div class="toolbar">${rekapRangeModeSwitch(jenis)}<label style="font-size:12.5px;color:var(--muted);margin-right:6px;">Periode:</label>${periodInputHtml}<button class="btn btn-primary btn-sm" style="margin-left:10px;" onclick="printRekap()">Cetak Laporan</button></div>
       </div>
       ${liburDay ? liburBannerHtml(activePeriod) : ''}
       <div class="tbl-wrap">
@@ -2561,8 +2578,8 @@ function setRekapRangeMode(jenis, m){
 function rekapRangeModeSwitch(jenis){
   const m = rekapRangeMode(jenis);
   const b = (k,l)=>`<button class="btn btn-sm ${m===k?'btn-primary':'btn-ghost'}" onclick="setRekapRangeMode('${jenis}','${k}')">${l}</button>`;
-  const dasarLbl = jenis==='mingguan' ? 'Per Minggu' : (jenis==='bulanan' ? 'Per Bulan' : 'Per Hari');
-  return `<span style="display:inline-flex;gap:4px;margin-right:12px;">${b('dasar', dasarLbl)}${jenis==='bulanan' ? '' : b('bulan','Per Bulan')}${b('tahun','Per Tahun Ajaran')}</span>`;
+  const dasarLbl = jenis==='mingguan' ? 'Per Minggu' : (jenis==='bulanan' ? 'Per Bulan' : (jenis==='tahunan' ? 'Per Tahun' : 'Per Hari'));
+  return `<span style="display:inline-flex;gap:4px;margin-right:12px;">${b('dasar', dasarLbl)}${(jenis==='bulanan' || jenis==='tahunan') ? '' : b('bulan','Per Bulan')}${b('tahun','Per Tahun Ajaran')}</span>`;
 }
 /* Tahun ajaran mengikuti Pengaturan > Kelola Tahun Ajaran:
    daftar pilihan = settings.tahunAjaran, bawaan = settings.tahunAktif.
@@ -2582,10 +2599,48 @@ function tahunAjaranOptions(){
   out.sort((a,b)=>a.start-b.start);
   return out;
 }
+/* Periode tahun ajaran: bawaan 1 Juli - 30 Juni, tetapi bisa ditentukan sendiri per tahun ajaran
+   (settings.taPeriode[label] = {mulai, sampai}, format YYYY-MM-DD). Rekap dihitung per bulan penuh:
+   setiap bulan yang tersentuh rentang ini ikut dihitung. */
+function taRangeByLabel(label){
+  const y = parseTahunAjaran(label);
+  if(y===null) return null;
+  const c = (load('settings', {}).taPeriode || {})[label];
+  if(c && /^\d{4}-\d{2}-\d{2}$/.test(String(c.mulai||'')) && /^\d{4}-\d{2}-\d{2}$/.test(String(c.sampai||''))){
+    return {mulai:c.mulai, sampai:c.sampai, custom:true};
+  }
+  return {mulai:y+'-07-01', sampai:(y+1)+'-06-30', custom:false};
+}
+function taRange(startYear){
+  const o = tahunAjaranOptions().find(x=>x.start===startYear);
+  return (o && taRangeByLabel(o.label)) || {mulai:startYear+'-07-01', sampai:(startYear+1)+'-06-30', custom:false};
+}
+function taMonths(startYear){
+  const r = taRange(startYear);
+  const out = [];
+  let y = Number(r.mulai.slice(0,4)), m = Number(r.mulai.slice(5,7));
+  const ey = Number(r.sampai.slice(0,4)), em = Number(r.sampai.slice(5,7));
+  while((y<ey || (y===ey && m<=em)) && out.length<36){
+    out.push(y + '-' + String(m).padStart(2,'0'));
+    m++; if(m>12){ m = 1; y++; }
+  }
+  return out;
+}
+function fmtTglPanjang(d){
+  const p = String(d).split('-');
+  return Number(p[2]) + ' ' + NAMA_BULAN_PANJANG[Number(p[1])-1] + ' ' + p[0];
+}
+function taRangeText(startYear){
+  const r = taRange(startYear);
+  return fmtTglPanjang(r.mulai) + ' - ' + fmtTglPanjang(r.sampai);
+}
 function currentTahunAjaran(){
   const s = load('settings', {});
   const aktif = parseTahunAjaran(s.tahunAktif);
   if(aktif!==null) return aktif;
+  const _hari = todayHarianStr();
+  const _hit = tahunAjaranOptions().find(o=>{ const r = taRangeByLabel(o.label); return r && _hari>=r.mulai && _hari<=r.sampai; });
+  if(_hit) return _hit.start;
   const t = todayHarianStr().split('-').map(Number);
   return t[1]>=7 ? t[0] : t[0]-1;
 }
@@ -2637,7 +2692,55 @@ function liburBannerHtml(ds){
   if(!info) return '';
   return `<div style="padding:10px 20px;border-bottom:1px solid var(--line);font-size:12.5px;background:var(--accent-soft,#fff7e6);">&#128197; Tanggal ini libur: <b>${escapeHtml(info.ket)}</b>. Tidak dihitung dalam prosentase, tetapi program tetap bisa dicentang.</div>`;
 }
+/* =========================================================
+   MASA BERLAKU PROGRAM (Berlaku Mulai / Berlaku Sampai, format bulan YYYY-MM)
+   Kosong = tanpa batas, jadi program lama tetap berlaku seperti sebelumnya.
+   Program hanya dihitung (target & jumlah program) pada bulan di dalam rentang ini.
+   Riwayat pengajuan tetap tersimpan, sehingga rekap tahun ajaran lama tidak berubah
+   ketika program baru ditambahkan atau program lama dihentikan.
+========================================================= */
+function normYM(v){
+  const t = String(v==null ? '' : v).trim();
+  if(!t) return '';
+  if(/^\d{4}-\d{2}$/.test(t)) return t;
+  const d = new Date(t);   /* jaga-jaga bila Sheets mengubahnya jadi tanggal (dibaca sebagai WIB, tidak tergantung zona waktu perangkat) */
+  if(isNaN(d.getTime())) return /^\d{4}-\d{2}/.test(t) ? t.slice(0,7) : '';
+  const w = new Date(d.getTime() + 7*3600*1000);
+  return w.getUTCFullYear() + '-' + String(w.getUTCMonth()+1).padStart(2,'0');
+}
+function programAktifDiBulan(p, monthKey){
+  if(!p) return false;
+  const m = String(monthKey).slice(0,7);
+  const a = normYM(p.mulai), b = normYM(p.sampai);
+  if(a && m < a) return false;
+  if(b && m > b) return false;
+  return true;
+}
+/* Untuk halaman yang memakai 'periode' sesuai jenis: harian (tanggal), mingguan (minggu), bulanan (YYYY-MM), tahunan (tahun) */
+function programAktifDiPeriode(p, jenis, period){
+  if(!p || (!normYM(p.mulai) && !normYM(p.sampai))) return true;
+  if(jenis==='tahunan'){
+    const y = String(period).slice(0,4);
+    const bi = BULAN_PROGRAM.indexOf(p.bulan);
+    if(bi>=0) return programAktifDiBulan(p, y + '-' + String(bi+1).padStart(2,'0'));
+    const a = normYM(p.mulai), b = normYM(p.sampai);
+    return (!a || a <= y+'-12') && (!b || b >= y+'-01');
+  }
+  const key = (jenis==='mingguan') ? String(periodDefaultDate(jenis, period)).slice(0,7) : String(period).slice(0,7);
+  return programAktifDiBulan(p, key);
+}
+function filterAktifBulan(progIds, monthKey){
+  const map = {}; load('programs', []).forEach(x=>{ map[x.id] = x; });
+  return progIds.filter(id=> !map[id] || programAktifDiBulan(map[id], monthKey));
+}
+function masaBerlakuHtml(p){
+  const a = normYM(p.mulai), b = normYM(p.sampai);
+  if(!a && !b) return '';
+  const t = a && b ? ('Berlaku ' + labelBulanKey(a) + ' - ' + labelBulanKey(b)) : (a ? ('Berlaku mulai ' + labelBulanKey(a)) : ('Berlaku sampai ' + labelBulanKey(b)));
+  return `<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${escapeHtml(t)}</div>`;
+}
 function statHarianBulan(progIds, byProgram, monthKey, today){
+  progIds = filterAktifBulan(progIds, monthKey);
   const y = Number(monthKey.slice(0,4)), m = Number(monthKey.slice(5,7));
   const monthDays = new Date(y, m, 0).getDate();
   const hl = getHariLibur();
@@ -2687,6 +2790,7 @@ function countWeekdayInMonth(monthKey, dow){
   return c;
 }
 function statMingguanBulan(progIds, byProgram, monthKey, today, progById){
+  progIds = filterAktifBulan(progIds, monthKey);
   progById = progById || {};
   const started = (monthKey + '-01') <= today;
   let jumlah = 0, selesai = 0, tanpaHari = 0;
@@ -2712,6 +2816,7 @@ function statMingguanBulan(progIds, byProgram, monthKey, today, progById){
 }
 /* Program BULANAN: satu bulan = satu periode. Target = jumlah program jika bulannya sudah dimulai. */
 function statBulananBulan(progIds, byProgram, monthKey, today){
+  progIds = filterAktifBulan(progIds, monthKey);
   const units = monthKey <= today.slice(0,7) ? 1 : 0;
   let selesai = 0; const ids = [];
   if(units>0){
@@ -2725,18 +2830,21 @@ function statBulananBulan(progIds, byProgram, monthKey, today){
 /* Program TAHUNAN: hanya program yang Bulan-nya sama dengan bulan yang difilter
    (dan Tahun-nya cocok, bila Tahun diisi) yang dihitung. Selesai = sudah disetujui untuk tahun itu. */
 function statTahunanBulan(progList, byProgram, monthKey, today){
+  progList = progList.filter(p=>programAktifDiBulan(p, monthKey));
   const y = monthKey.slice(0,4);
   const mName = BULAN_PROGRAM[Number(monthKey.slice(5,7)) - 1];
   const inMonth = progList.filter(p=>p.bulan===mName && (!p.tahun || String(p.tahun)===y));
   const started = (monthKey + '-01') <= today;
   const jumlah = inMonth.length;
-  const selesai = started ? inMonth.filter(p=>(byProgram[p.id] || []).some(s=>String(s.periode)===y)).length : 0;
+  const ids = [];
+  const selesai = started ? inMonth.filter(p=>{ const hit = (byProgram[p.id] || []).find(s=>String(s.periode)===y); if(hit) ids.push(hit.id); return !!hit; }).length : 0;
   const target = started ? jumlah : 0;
-  return {units:1, jumlah, started, target, selesai, ids:[], pct: target>0 ? Math.round(selesai/target*100) : null};
+  return {units:1, jumlah, started, target, selesai, ids, pct: target>0 ? Math.round(selesai/target*100) : null};
 }
 function statRekapBulan(jenis, progIds, byProgram, monthKey, today, progById){
   if(jenis==='mingguan') return statMingguanBulan(progIds, byProgram, monthKey, today, progById);
   if(jenis==='bulanan') return statBulananBulan(progIds, byProgram, monthKey, today);
+  if(jenis==='tahunan') return statTahunanBulan(progIds.map(id=>progById[id]).filter(Boolean), byProgram, monthKey, today);
   return statHarianBulan(progIds, byProgram, monthKey, today);
 }
 function pctBarCell(pct){
@@ -2757,13 +2865,18 @@ function renderRekapRange(jenis, mode, wakas, progList, submissions){
   const progById = {};
   progList.forEach(p=>{ progById[p.id] = p; });
   const tanpaHariList = jenis==='mingguan' ? progList.filter(p=>!HARI_PROGRAM.includes(p.hari)) : [];
-  const warnHtml = tanpaHariList.length ? `<div style="padding:10px 20px;border-bottom:1px solid var(--line);font-size:12.5px;background:var(--accent-soft,#fff7e6);">&#9888; ${tanpaHariList.length} program mingguan belum diisi <b>Hari</b>-nya sehingga belum ikut dihitung: ${escapeHtml(tanpaHariList.slice(0,5).map(p=>p.nama).join(', '))}${tanpaHariList.length>5 ? ', dst.' : ''}. Isi lewat Data Program &rsaquo; Program Mingguan &rsaquo; Edit.</div>` : '';
-  const subtabs = ['harian','mingguan','bulanan','tahunan'].map(j=>`
+  let warnHtml = tanpaHariList.length ? `<div style="padding:10px 20px;border-bottom:1px solid var(--line);font-size:12.5px;background:var(--accent-soft,#fff7e6);">&#9888; ${tanpaHariList.length} program mingguan belum diisi <b>Hari</b>-nya sehingga belum ikut dihitung: ${escapeHtml(tanpaHariList.slice(0,5).map(p=>p.nama).join(', '))}${tanpaHariList.length>5 ? ', dst.' : ''}. Isi lewat Data Program &rsaquo; Program Mingguan &rsaquo; Edit.</div>` : '';
+  const subtabs = ['harian','mingguan','bulanan','tahunan','all'].map(j=>`
     <div class="subtab ${j===jenis?'active':''}" onclick="navigate('rekap','${j}')" style="cursor:pointer;">${jenisLabel(j)}</div>
   `).join('');
+  if(jenis==='tahunan'){
+    const tanpaBulanList = progList.filter(p=>!BULAN_PROGRAM.includes(p.bulan));
+    if(tanpaBulanList.length) warnHtml = `<div style="padding:10px 20px;border-bottom:1px solid var(--line);font-size:12.5px;background:var(--accent-soft,#fff7e6);">&#9888; ${tanpaBulanList.length} program tahunan belum diisi <b>Bulan</b>-nya sehingga belum ikut dihitung di rekap per tahun ajaran: ${escapeHtml(tanpaBulanList.slice(0,5).map(p=>p.nama).join(', '))}${tanpaBulanList.length>5 ? ', dst.' : ''}. Isi lewat Data Program &rsaquo; Program Tahunan &rsaquo; Edit.</div>`;
+  }
   const nowBulan = todayHarianStr().slice(0,7);
   const rowsInfo = wakas.map(w=>{
-    const progIds = progList.filter(p=>p.wakaId===w.id).map(p=>p.id);
+    const _bulanRentang = rekapAllMonths(mode);
+    const progIds = progList.filter(p=>p.wakaId===w.id && _bulanRentang.some(k=>programAktifDiBulan(p, k))).map(p=>p.id);
     return {w, progIds};
   });
   let controls, title, hint, thead, rows, footer = '';
@@ -2852,13 +2965,8 @@ function renderRekapRange(jenis, mode, wakas, progList, submissions){
       </select>
       ${ta!==nowTA ? `<button class="btn btn-ghost btn-sm" onclick="resetRekapHarianRange()">Tahun Ajaran Aktif</button>` : ''}`;
     title = `Rekap Program ${jenisLabel(jenis)} &mdash; Satu Tahun Ajaran`;
-    hint = `Tahun ajaran ${escapeHtml(taLabel)} (Juli ${ta} - Juni ${ta+1}) &middot; sesuai menu Tahun Ajaran &middot; ${jenis==='bulanan' ? 'prosentase per bulan = program selesai / jumlah program bulanan' : (jenis==='harian' ? 'prosentase per bulan = selesai / (jumlah program &times; hari efektif, tanpa hari libur)' : (jenis==='mingguan' ? 'prosentase per bulan = selesai / jumlah pelaksanaan program pada bulan itu (sesuai hari program)' : 'prosentase per bulan = selesai / (jumlah program &times; '+unit+' berjalan)'))}`;
-    const months = [];
-    for(let i=0;i<12;i++){
-      const mm = ((6+i)%12)+1;
-      const yy = mm>=7 ? ta : ta+1;
-      months.push(yy + '-' + String(mm).padStart(2,'0'));
-    }
+    hint = `Tahun ajaran ${escapeHtml(taLabel)} (${taRangeText(ta)}) &middot; sesuai menu Tahun Ajaran &middot; ${jenis==='bulanan' ? 'prosentase per bulan = program selesai / jumlah program bulanan' : (jenis==='harian' ? 'prosentase per bulan = selesai / (jumlah program &times; hari efektif, tanpa hari libur)' : (jenis==='mingguan' ? 'prosentase per bulan = selesai / jumlah pelaksanaan program pada bulan itu (sesuai hari program)' : (jenis==='tahunan' ? 'prosentase per bulan = program selesai / program yang dijadwalkan pada bulan itu (sesuai kolom Bulan di Data Program, disetujui pada tahun kalender bulan tersebut)' : 'prosentase per bulan = selesai / (jumlah program &times; '+unit+' berjalan)')))}`;
+    const months = taMonths(ta);
     thead = `<tr><th style="width:50px;">No</th><th style="width:190px;">Nama Waka</th><th style="width:150px;">Jabatan</th><th style="width:100px;">Jumlah Program</th>` +
       months.map(k=>`<th style="width:84px;text-align:center;">${NAMA_BULAN_PENDEK[Number(k.slice(5,7))-1]}<div style="font-size:11px;font-weight:500;color:var(--muted);">${k.slice(0,4)}</div></th>`).join('') +
       `<th style="width:110px;text-align:center;">Total TA</th></tr>`;
@@ -2907,17 +3015,154 @@ function renderRekapRange(jenis, mode, wakas, progList, submissions){
     </div>`;
 }
 /* =========================================================
+   REKAP ALL: gabungan rekap harian, mingguan, bulanan, dan tahunan
+   Satu tabel per waka. Tiap jenis memakai perhitungan yang sama persis dengan
+   halaman rekap masing-masing (statRekapBulan), jadi angkanya selalu sama.
+   Kolom Gabungan = rata-rata prosentase jenis yang punya target (tiap jenis berbobot sama).
+   Mode: Per Bulan (satu bulan) atau Per Tahun Ajaran (Juli - Juni, mengikuti menu Tahun Ajaran).
+========================================================= */
+const REKAP_ALL_JENIS = ['harian','mingguan','bulanan','tahunan'];
+function rekapAllMode(){ return window._rekapAllMode || 'bulan'; }
+function setRekapAllMode(m){ window._rekapAllMode = m; render(); }
+function rekapAllMonths(mode){
+  if(mode==='bulan') return [selectedRekapBulan()];
+  return taMonths(selectedRekapTA());
+}
+function rekapAllGabungan(per){
+  const v = [];
+  REKAP_ALL_JENIS.forEach(j=>{ if(per[j].tgt>0) v.push(per[j].sel/per[j].tgt); });
+  return v.length ? Math.round(v.reduce((a,b)=>a+b,0)/v.length*100) : null;
+}
+function renderRekapAll(){
+  const isWaka = session && session.role==='waka';
+  const myWakaId = isWaka ? getMyWakaId() : null;
+  let wakas = load('wakas', []);
+  const programs = load('programs', []);
+  const submissions = load('submissions', []);
+  if(isWaka) wakas = myWakaId ? wakas.filter(w=>isMyWakaId(w.id)) : [];
+  const mode = rekapAllMode();
+  const months = rekapAllMonths(mode);
+  const byProgram = {}, progById = {};
+  REKAP_ALL_JENIS.forEach(j=>{ byProgram[j] = {}; });
+  programs.forEach(p=>{ progById[p.id] = p; });
+  submissions.forEach(s=>{
+    if(s.status==='disetujui' && byProgram[s.jenis]){ (byProgram[s.jenis][s.programId] = byProgram[s.jenis][s.programId] || []).push(s); }
+  });
+  /* Per Tahun Ajaran: kolom Tahunan memakai seluruh program dalam satu tahun ajaran (bukan hanya bulan yang sudah berjalan) */
+  const taAkhir = mode==='tahun' ? taRange(selectedRekapTA()).sampai : null;
+  const todayOf = j => (j==='tahunan' && taAkhir) ? taAkhir : (j==='harian' ? todayHarianStr() : todayStr());
+
+  const rowsInfo = wakas.map(w=>{
+    const per = {}; let nProg = 0;
+    REKAP_ALL_JENIS.forEach(j=>{
+      const progIds = programs.filter(p=>p.jenis===j && p.wakaId===w.id && months.some(k=>programAktifDiBulan(p, k))).map(p=>p.id);
+      let sel = 0, tgt = 0; const ids = [];
+      months.forEach(k=>{
+        const st = statRekapBulan(j, progIds, byProgram[j], k, todayOf(j), progById);
+        sel += st.selesai; tgt += st.target;
+        (st.ids || []).forEach(id=>ids.push(id));
+      });
+      per[j] = {n:progIds.length, sel, tgt, ids};
+      nProg += progIds.length;
+    });
+    return {w, per, nProg};
+  });
+
+  const cell = (c, wNama)=>{
+    if(c.tgt===0) return `<td style="text-align:center;color:var(--muted);">-<div style="font-size:11px;">${c.n} program</div></td>`;
+    const selHtml = (mode==='bulan' && c.ids.length>0) ? `<button class="link-count" onclick='openRekapDetail(${JSON.stringify(c.ids)}, "${escapeHtml(wNama)}")'>${c.sel}</button>` : String(c.sel);
+    return `<td style="text-align:center;"><b>${Math.round(c.sel/c.tgt*100)}%</b><div style="font-size:11px;color:var(--muted);">${selHtml}/${c.tgt}</div></td>`;
+  };
+  const rows = rowsInfo.map((r,i)=>`<tr>
+      <td>${i+1}</td>
+      <td>${escapeHtml(r.w.nama)}</td>
+      <td>${escapeHtml(r.w.jabatan||'-')}</td>
+      <td>${r.nProg} program</td>
+      ${REKAP_ALL_JENIS.map(j=>cell(r.per[j], r.w.nama)).join('')}
+      <td>${pctBarCell(rekapAllGabungan(r.per))}</td>
+    </tr>`).join('');
+
+  let footer = '';
+  if(rowsInfo.length>0){
+    const tot = {}; let tProg = 0;
+    REKAP_ALL_JENIS.forEach(j=>{ tot[j] = {n:0, sel:0, tgt:0, ids:[]}; });
+    rowsInfo.forEach(r=>{
+      tProg += r.nProg;
+      REKAP_ALL_JENIS.forEach(j=>{ tot[j].n += r.per[j].n; tot[j].sel += r.per[j].sel; tot[j].tgt += r.per[j].tgt; });
+    });
+    const tcell = j=> tot[j].tgt>0 ? `<td style="text-align:center;"><b>${Math.round(tot[j].sel/tot[j].tgt*100)}%</b><div style="font-size:11px;color:var(--muted);font-weight:500;">${tot[j].sel}/${tot[j].tgt}</div></td>` : `<td style="text-align:center;color:var(--muted);">-</td>`;
+    footer = `<tr style="font-weight:700;background:var(--surface-2);"><td colspan="3" style="text-align:right;">Total</td><td>${tProg} program</td>${REKAP_ALL_JENIS.map(tcell).join('')}<td>${pctBarCell(rekapAllGabungan(tot))}</td></tr>`;
+  }
+
+  /* Peringatan program yang belum bisa dihitung */
+  const wakaIds = new Set(wakas.map(w=>w.id));
+  const tanpaHari = programs.filter(p=>p.jenis==='mingguan' && wakaIds.has(p.wakaId) && !HARI_PROGRAM.includes(p.hari));
+  const tanpaBulan = programs.filter(p=>p.jenis==='tahunan' && wakaIds.has(p.wakaId) && !BULAN_PROGRAM.includes(p.bulan));
+  const warnItem = (list, label, kolom, jalur)=> list.length ? `<div>&#9888; ${list.length} program ${label} belum diisi <b>${kolom}</b>-nya sehingga belum ikut dihitung: ${escapeHtml(list.slice(0,5).map(p=>p.nama).join(', '))}${list.length>5 ? ', dst.' : ''}. Isi lewat Data Program &rsaquo; ${jalur} &rsaquo; Edit.</div>` : '';
+  const warnInner = warnItem(tanpaHari, 'mingguan', 'Hari', 'Program Mingguan') + warnItem(tanpaBulan, 'tahunan', 'Bulan', 'Program Tahunan');
+  const warnHtml = warnInner ? `<div style="padding:10px 20px;border-bottom:1px solid var(--line);font-size:12.5px;background:var(--accent-soft,#fff7e6);">${warnInner}</div>` : '';
+
+  let controls, title, hint;
+  const sw = (k,l)=>`<button class="btn btn-sm ${mode===k?'btn-primary':'btn-ghost'}" onclick="setRekapAllMode('${k}')">${l}</button>`;
+  const modeSwitch = `<span style="display:inline-flex;gap:4px;margin-right:12px;">${sw('bulan','Per Bulan')}${sw('tahun','Per Tahun Ajaran')}</span>`;
+  const rumus = 'tiap kolom jenis = selesai/target, dihitung sama dengan halaman rekap masing-masing &middot; Gabungan = rata-rata prosentase jenis yang punya target (tiap jenis berbobot sama)';
+  if(mode==='bulan'){
+    const bulan = selectedRekapBulan();
+    const nowBulan = todayHarianStr().slice(0,7);
+    controls = `<label style="font-size:12.5px;color:var(--muted);margin-right:6px;">Bulan:</label>
+      <input type="month" value="${escapeHtml(bulan)}" onchange="onRekapHarianBulan(this.value)">
+      ${bulan!==nowBulan ? `<button class="btn btn-ghost btn-sm" onclick="resetRekapHarianRange()">Bulan Ini</button>` : ''}`;
+    title = 'Rekap All &mdash; Satu Bulan';
+    hint = `${escapeHtml(labelBulanKey(bulan))} &middot; ${rumus}`;
+  } else {
+    const ta = selectedRekapTA();
+    const nowTA = currentTahunAjaran();
+    let taOptions = tahunAjaranOptions();
+    if(taOptions.length===0){ for(let y=nowTA-4; y<=nowTA+1; y++) taOptions.push({label: y+'/'+(y+1), start:y}); }
+    const taFound = taOptions.find(o=>o.start===ta);
+    const taLabel = taFound ? taFound.label : (ta+'/'+(ta+1));
+    controls = `<label style="font-size:12.5px;color:var(--muted);margin-right:6px;">Tahun Ajaran:</label>
+      <select style="width:auto;" onchange="onRekapHarianTA(this.value)">
+        ${taOptions.map(o=>`<option value="${o.start}" ${o.start===ta?'selected':''}>${escapeHtml(o.label)}</option>`).join('')}
+      </select>
+      ${ta!==nowTA ? `<button class="btn btn-ghost btn-sm" onclick="resetRekapHarianRange()">Tahun Ajaran Aktif</button>` : ''}`;
+    title = 'Rekap All &mdash; Satu Tahun Ajaran';
+    hint = `Tahun ajaran ${escapeHtml(taLabel)} (${taRangeText(ta)}) &middot; sesuai menu Tahun Ajaran &middot; kolom Tahunan = seluruh program tahunan dalam satu tahun ajaran &middot; ${rumus}`;
+  }
+  const subtabs = ['harian','mingguan','bulanan','tahunan','all'].map(j=>`
+    <div class="subtab ${j==='all'?'active':''}" onclick="navigate('rekap','${j}')" style="cursor:pointer;">${jenisLabel(j)}</div>
+  `).join('');
+  const thead = `<tr><th style="width:50px;">No</th><th style="width:180px;">Nama Waka</th><th style="width:140px;">Jabatan</th><th style="width:110px;">Jumlah Program</th>${REKAP_ALL_JENIS.map(j=>`<th style="width:100px;text-align:center;">${jenisLabel(j)}</th>`).join('')}<th style="width:170px;text-align:center;">Gabungan</th></tr>`;
+  return `
+    <div class="subtabs">${subtabs}</div>
+    <div class="card">
+      <div class="card-head">
+        <div><h3>${title}</h3><div class="hint">${hint}</div></div>
+        <div class="toolbar">${modeSwitch}${controls}<button class="btn btn-primary btn-sm" style="margin-left:10px;" onclick="printRekap()">Cetak Laporan</button></div>
+      </div>
+      ${warnHtml}
+      <div class="tbl-wrap">
+      <table>
+        <thead>${thead}</thead>
+        <tbody>${rows || `<tr class="empty-row"><td colspan="9">Belum ada data waka.</td></tr>`}${footer}</tbody>
+      </table>
+      </div>
+    </div>
+  `;
+}
+
+/* =========================================================
    CETAK LAPORAN REKAP PROGRAM
    Membuat halaman laporan bersih (tanpa menu/sidebar) lalu membuka dialog cetak.
 ========================================================= */
 function rekapPeriodText(jenis){
-  const mode = (jenis==='harian' || jenis==='mingguan' || jenis==='bulanan') ? rekapRangeMode(jenis) : 'dasar';
+  const mode = jenis==='all' ? rekapAllMode() : rekapRangeMode(jenis);
   const rp = window._rekapPeriod || {};
   if(mode==='bulan') return labelBulanKey(selectedRekapBulan());
   if(mode==='tahun'){
     const ta = selectedRekapTA();
     const f = tahunAjaranOptions().find(o=>o.start===ta);
-    return 'Tahun Ajaran ' + (f ? f.label : (ta + '/' + (ta+1))) + ' (Juli ' + ta + ' - Juni ' + (ta+1) + ')';
+    return 'Tahun Ajaran ' + (f ? f.label : (ta + '/' + (ta+1))) + ' (' + taRangeText(ta) + ')';
   }
   if(jenis==='harian') return formatTanggalLengkap(rp.harian || todayHarianStr());
   if(jenis==='mingguan') return weekLabel(rp.mingguan || currentWeekStr());
@@ -3396,23 +3641,24 @@ function renderTahunAjaranPage(){
   const settings = load('settings', {tahunAjaran:[], tahunAktif:'', theme:'light'});
   const rows = (settings.tahunAjaran||[]).map((t,i)=>{
     const y = parseTahunAjaran(t);
-    const periode = y!==null ? 'Juli ' + y + ' - Juni ' + (y+1) : '<span style="color:var(--muted);">format tidak dikenali</span>';
+    const _r = taRangeByLabel(t);
+    const periode = _r ? escapeHtml(fmtTglPanjang(_r.mulai) + ' - ' + fmtTglPanjang(_r.sampai)) : '<span style="color:var(--muted);">format tidak dikenali</span>';
     return `
     <tr><td class="col-no">${i+1}</td>
     <td class="cell-name"><span class="ta-val">${escapeHtml(t)}</span>${t===settings.tahunAktif?'<span class="tag tag-bulanan">Aktif</span>':''}</td>
     <td>${periode}</td>
     <td class="col-act col-act-wide"><div class="row-actions">
       ${t!==settings.tahunAktif ? `<button class="btn btn-ghost btn-sm" onclick="setTahunAktif('${t}')">Jadikan Aktif</button>`:''}
+      <button class="btn btn-ghost btn-sm" onclick="openTahunModal(${i})">Edit</button>
       <button class="btn btn-danger btn-sm" onclick="deleteTahun('${t}')">Hapus</button>
     </div></td></tr>`;
   }).join('');
   return `
     <div class="card">
       <div class="card-head">
-        <div><h3>Kelola Tahun Ajaran</h3><div class="hint">Tahun ajaran aktif menjadi acuan periode pelaporan dan rekap per tahun ajaran. Satu tahun ajaran berjalan Juli sampai Juni, tulis dengan format 2026/2027.</div></div>
+        <div><h3>Kelola Tahun Ajaran</h3><div class="hint">Tahun ajaran aktif menjadi acuan periode pelaporan dan rekap per tahun ajaran. Tulis dengan format 2026/2027, lalu tentukan sendiri tanggal mulai dan selesainya.</div></div>
         <div class="toolbar">
-          <input type="text" id="fTahunBaru" placeholder="Contoh: 2026/2027" style="width:150px;">
-          <button class="btn btn-primary btn-sm" onclick="addTahun()">+ Tambah</button>
+          <button class="btn btn-primary btn-sm" onclick="openTahunModal(null)">+ Tambah Tahun Ajaran</button>
         </div>
       </div>
       <div class="tbl-wrap">
@@ -3566,16 +3812,72 @@ function importJabatanXLSX(input){
   reader.readAsArrayBuffer(file);
   input.value = '';
 }
-function addTahun(){
-  const val = document.getElementById('fTahunBaru').value.trim();
-  if(!val){ toast('Isi tahun ajaran terlebih dahulu'); return; }
-  const settings = load('settings', {tahunAjaran:[]});
-  settings.tahunAjaran = settings.tahunAjaran || [];
-  if(settings.tahunAjaran.includes(val)){ toast('Tahun ajaran sudah ada'); return; }
-  settings.tahunAjaran.push(val);
-  save('settings', settings);
-  render();
-  toast('Tahun ajaran ditambahkan');
+function tahunFormHtml(label, mulai, sampai, isEdit){
+  const man = isEdit ? ' data-manual="1"' : '';
+  return `
+    <div class="field"><label>Tahun Ajaran</label>
+      <input type="text" id="fTahunLabel" value="${escapeHtml(label)}" placeholder="Contoh: 2026/2027" oninput="taFormAuto()">
+    </div>
+    <div class="field"><label>Periode</label>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <div style="flex:1;"><div style="font-size:11.5px;color:var(--muted);margin-bottom:3px;">Tanggal Mulai</div><input type="date" id="fTahunMulai" value="${escapeHtml(mulai)}"${man} onchange="this.dataset.manual='1'"></div>
+        <div style="flex:1;"><div style="font-size:11.5px;color:var(--muted);margin-bottom:3px;">Tanggal Selesai</div><input type="date" id="fTahunSampai" value="${escapeHtml(sampai)}"${man} onchange="this.dataset.manual='1'"></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:5px;">Tentukan sendiri kapan tahun ajaran dimulai dan berakhir. Saat tahun ajaran diketik, tanggal terisi 1 Juli sampai 30 Juni sebagai saran dan boleh diubah. Rekap dihitung per bulan penuh: setiap bulan yang tersentuh rentang ini ikut dihitung.</div>
+    </div>`;
+}
+function taFormAuto(){
+  const y = parseTahunAjaran(document.getElementById('fTahunLabel').value);
+  if(y===null) return;
+  const a = document.getElementById('fTahunMulai'), b = document.getElementById('fTahunSampai');
+  if(a && !a.dataset.manual) a.value = y + '-07-01';
+  if(b && !b.dataset.manual) b.value = (y+1) + '-06-30';
+}
+/* Popup tambah (idx = null) atau edit (idx = nomor urut) tahun ajaran */
+function openTahunModal(idx){
+  const isEdit = idx!==null && idx!==undefined;
+  const settings = load('settings', {});
+  const list = settings.tahunAjaran || [];
+  const lama = isEdit ? list[idx] : undefined;
+  if(isEdit && lama===undefined){ toast('Tahun ajaran tidak ditemukan'); return; }
+  const r = isEdit ? taRangeByLabel(lama) : null;
+  const body = tahunFormHtml(isEdit ? String(lama) : '', r ? r.mulai : '', r ? r.sampai : '', isEdit);
+  openModal(isEdit ? 'Edit Tahun Ajaran' : 'Tambah Tahun Ajaran', body, ()=>{
+    const label = document.getElementById('fTahunLabel').value.trim();
+    const mulai = document.getElementById('fTahunMulai').value;
+    const sampai = document.getElementById('fTahunSampai').value;
+    if(!label){ toast('Isi tahun ajaran terlebih dahulu'); return false; }
+    const y = parseTahunAjaran(label);
+    if(y===null){ toast('Format tidak dikenali. Gunakan dua tahun berurutan, contoh 2026/2027'); return false; }
+    if(!mulai || !sampai){ toast('Tanggal mulai dan tanggal selesai wajib diisi'); return false; }
+    if(mulai >= sampai){ toast('Tanggal selesai harus setelah tanggal mulai'); return false; }
+    const jmlBulan = (Number(sampai.slice(0,4)) - Number(mulai.slice(0,4)))*12 + (Number(sampai.slice(5,7)) - Number(mulai.slice(5,7))) + 1;
+    if(jmlBulan>24){ toast('Periode tahun ajaran maksimal 24 bulan'); return false; }
+    const s2 = load('settings', {});
+    const arr = (s2.tahunAjaran || []).slice();
+    for(let i=0;i<arr.length;i++){
+      if(isEdit && i===idx) continue;
+      if(arr[i]===label || parseTahunAjaran(arr[i])===y){ toast('Tahun ajaran tersebut sudah ada'); return false; }
+      const rr = taRangeByLabel(arr[i]);
+      if(rr && mulai<=rr.sampai && rr.mulai<=sampai){ toast('Periode bertabrakan dengan tahun ajaran ' + arr[i] + ' (' + fmtTglPanjang(rr.mulai) + ' - ' + fmtTglPanjang(rr.sampai) + ')'); return false; }
+    }
+    const periode = Object.assign({}, s2.taPeriode || {});
+    if(isEdit){
+      arr[idx] = label;
+      if(lama!==label) delete periode[lama];
+      if(s2.tahunAktif===lama) s2.tahunAktif = label;
+    } else {
+      arr.push(label);
+    }
+    periode[label] = {mulai, sampai};
+    s2.tahunAjaran = arr;
+    s2.taPeriode = periode;
+    save('settings', s2);
+    window._rekapHarianTA = null;
+    render();
+    toast(isEdit ? 'Tahun ajaran diperbarui' : 'Tahun ajaran ditambahkan');
+    return true;
+  });
 }
 function setTahunAktif(t){
   const settings = load('settings', {});
@@ -3588,6 +3890,7 @@ function deleteTahun(t){
   confirmModal('Hapus tahun ajaran ini?', ()=>{
     const settings = load('settings', {});
     settings.tahunAjaran = (settings.tahunAjaran||[]).filter(x=>x!==t);
+    if(settings.taPeriode){ settings.taPeriode = Object.assign({}, settings.taPeriode); delete settings.taPeriode[t]; }
     if(settings.tahunAktif===t) settings.tahunAktif = settings.tahunAjaran[0] || '';
     save('settings', settings);
     render();
